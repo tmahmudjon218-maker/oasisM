@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mening So'rovnomam</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-gray-100 min-h-screen flex flex-col items-center p-6">
+
+    <div id="app" class="w-full max-w-md bg-white p-8 rounded-lg shadow-md">
+        <div id="auth-section">
+            <h2 class="text-2xl font-bold mb-4 text-center">Akkaunt ochish</h2>
+            <input type="email" id="email" placeholder="Email" class="w-full p-2 mb-3 border rounded">
+            <input type="password" id="password" placeholder="Parol" class="w-full p-2 mb-3 border rounded">
+            <button onclick="handleSignUp()" class="w-full bg-blue-500 text-white p-2 rounded hover:bg-blue-600 mb-2">Ro'yxatdan o'tish</button>
+            <button onclick="handleLogin()" class="w-full bg-gray-500 text-white p-2 rounded hover:bg-gray-600">Kirish</button>
+        </div>
+
+        <div id="survey-section" class="hidden">
+            <h2 class="text-xl font-bold mb-2">Savol: Sizning maqsadlaringiz?</h2>
+            <p class="text-sm text-gray-500 mb-4 italic">Limit: 20 ta so'z</p>
+            
+            <textarea id="answerInput" oninput="checkLimit()" rows="5" class="w-full p-3 border rounded focus:ring-2 focus:ring-blue-400 outline-none" placeholder="Javobingizni shu yerga yozing..."></textarea>
+            
+            <div class="flex justify-between mt-2 text-sm">
+                <span id="wordCount">So'zlar: 0 / 20</span>
+                <span id="warning" class="text-red-500 hidden">Limitga yetdingiz!</span>
+            </div>
+
+            <button onclick="submitAnswer()" id="sendBtn" class="w-full mt-4 bg-green-500 text-white p-2 rounded hover:bg-green-600 disabled:bg-gray-300">Javobni yuborish</button>
+            <button onclick="logout()" class="mt-6 text-sm text-red-500 underline w-full text-center">Chiqish</button>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. Supabase-ni ulash ---
+        // BU YERGA O'ZINGIZNING URL VA ANON KEYINGIZNI QO'YING!
+        const SUPABASE_URL = "https://uizxzjmyvwcqzqzqywqh.supabase.co; 
+        const SUPABASE_ANON_KEY = "sb_publishable_CTiDtGPRWhCqQihyxMF0vg_mAFrZlof";
+        
+        const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        const authSection = document.getElementById('auth-section');
+        const surveySection = document.getElementById('survey-section');
+        const answerInput = document.getElementById('answerInput');
+        const wordCountDisplay = document.getElementById('wordCount');
+        const wordLimit = 20;
+
+        // --- 2. Akkaunt funksiyalari ---
+        async function handleSignUp() {
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const { error } = await supabase.auth.signUp({ email, password });
+            if (error) alert("Xato: " + error.message);
+            else alert("Emailingizni tasdiqlang (Pochtangizni tekshiring)!");
+        }
+
+        async function handleLogin() {
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+            if (error) alert("Xato: " + error.message);
+            else showSurvey();
+        }
+
+        function showSurvey() {
+            authSection.classList.add('hidden');
+            surveySection.classList.remove('hidden');
+        }
+
+        // --- 3. So'z limiti logikasi ---
+        function checkLimit() {
+            const text = answerInput.value.trim();
+            const words = text ? text.split(/\s+/) : [];
+            const count = words.length;
+
+            wordCountDisplay.innerText = `So'zlar: ${count} / ${wordLimit}`;
+
+            if (count > wordLimit) {
+                // Limitdan oshsa, ortiqcha so'zlarni olib tashlaymiz
+                const limitedText = words.slice(0, wordLimit).join(" ");
+                answerInput.value = limitedText;
+                document.getElementById('warning').classList.remove('hidden');
+            } else {
+                document.getElementById('warning').classList.add('hidden');
+            }
+        }
+
+        // --- 4. Javobni bazaga yuborish ---
+        async function submitAnswer() {
+            const { data: { user } } = await supabase.auth.getUser();
+            const answer = answerInput.value;
+
+            const { error } = await supabase.from('javoblar').insert([
+                { user_id: user.id, javob_matni: answer }
+            ]);
+
+            if (error) alert("Yuborishda xato: " + error.message);
+            else {
+                alert("Javobingiz qabul qilindi!");
+                answerInput.value = "";
+            }
+        }
+
+        async function logout() {
+            await supabase.auth.signOut();
+            location.reload();
+        }
+    </script>
+</body>
+</html>
